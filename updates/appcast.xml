@@ -1,8 +1,33 @@
-<?xml version="1.0" standalone="yes"?><!-- sparkle-sign-warning:
+<?xml version="1.0" standalone="yes"?>
+<!-- sparkle-sign-warning:
 IMPORTANT: This file was signed by Sparkle. Any modifications to this file requires re-signing this file with generate_appcast or sign_update! The signed signature will be embedded at the end of this file.
---><rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
+-->
+<rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
         <title>Menu Stats</title>
+        <item>
+            <title>1.4.1</title>
+            <pubDate>Thu, 03 Dec 2026 11:23:04 +0100</pubDate>
+            <link>https://github.com/wamelinkwebdesign/mac-menu-stats</link>
+            <sparkle:version>9</sparkle:version>
+            <sparkle:shortVersionString>1.4.1</sparkle:shortVersionString>
+            <sparkle:minimumSystemVersion>13.0</sparkle:minimumSystemVersion>
+            <description sparkle:format="plain-text"><![CDATA[Menu Stats now shows more of what your Mac is doing.
+
+External disks: the panel lists your external and removable disks under the startup disk, each with its total size and free space. A disk you used before that is not connected shows as Not connected while it is remembered, and you can remove it from the list with Forget. Time Machine disks and disk images are left out.
+
+Memory: the Memory row now shows the memory pressure level that macOS reports and how much swap is in use.
+
+History: CPU and Memory each have a small graph of recent readings.
+
+Network: a new row shows how much data is received and sent per second over Wi-Fi and Ethernet.
+
+Battery: on a Mac with a battery, a new row shows charge, power state and health, plus cycle count and temperature when available.
+
+All readings stay on your Mac.
+]]></description>
+            <enclosure url="https://github.com/wamelinkwebdesign/mac-menu-stats/releases/download/v1.4.1/Menu-Stats-1.4.1-universal.dmg" length="1532697" type="application/octet-stream" sparkle:edSignature="e/KfcU3z22caq1Om1ddLde9kV5pr8V9l0kATC2OsZLFq/4R9Q9y9mcoAW6Z5bmHQwFJ7jfnm2i1OBHd+e3qWBQ=="/>
+        </item>
         <item>
             <title>1.4.0</title>
             <pubDate>Mon, 19 Oct 2026 23:27:18 +0200</pubDate>
@@ -18,10 +43,11 @@ Automatic update checks are enabled by default and can be turned off in the pane
 
 Update feeds and downloads are cryptographically signed. Resource readings stay on your Mac and system profiling is disabled.
 ]]></description>
-            <enclosure url="https://github.com/wamelinkwebdesign/mac-menu-stats/releases/download/v1.4.0/Menu-Stats-1.4.0-universal.dmg" length="1393072" type="application/octet-stream" sparkle:edSignature="FHSGF5FkVZpkKAhl6NTryzOl23h4eOIVqlVq+kRbsZPldobotUqR8dMp0AIXuX+VZUdX2zikiIhOV93/qeLJDQ=="></enclosure>
+            <enclosure url="https://github.com/wamelinkwebdesign/mac-menu-stats/releases/download/v1.4.0/Menu-Stats-1.4.0-universal.dmg" length="1393072" type="application/octet-stream" sparkle:edSignature="FHSGF5FkVZpkKAhl6NTryzOl23h4eOIVqlVq+kRbsZPldobotUqR8dMp0AIXuX+VZUdX2zikiIhOV93/qeLJDQ=="/>
         </item>
     </channel>
-</rss><!-- sparkle-signatures:
-edSignature: br/QFp3w2ezulTlLkavbrydiEubQUYKY7eLvrc0ZqceqRqks9F8yDg5bxGLA68TArZLBACnQQwg+8ASoXr1kCQ==
-length: 1664
+</rss>
+<!-- sparkle-signatures:
+edSignature: ZJ/G+5CM+P64jkI+6do4Gd3jvLDKm8zT7a1j2D6cfztrljcWcdTNTeisekrqrgSaP7EFSCQBkebZYjUtE59vDA==
+length: 3254
 -->
