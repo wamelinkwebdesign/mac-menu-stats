@@ -89,6 +89,17 @@ struct StatsPanel: View {
                 help: "Free space on the startup data volume. The bar shows the share still free; purgeable space is excluded."
             )
 
+            if let volumes = store.snapshot?.volumes, !(volumes.isEmpty && absentVolumes.isEmpty) {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(volumes, id: \.name) { volume in
+                        VolumeRow(name: volume.name, capacity: volume.capacity)
+                    }
+                    ForEach(absentVolumes, id: \.self) { name in
+                        VolumeRow(name: name, forget: { store.forgetVolume(name) })
+                    }
+                }
+            }
+
             MetricRow(
                 name: "Network", symbol: "network", value: networkValue,
                 detail: networkDetail,
@@ -228,6 +239,14 @@ struct StatsPanel: View {
         return "Startup disk · \(StatsFormat.bytes(disk.totalBytes)) total"
     }
 
+    /// Disks seen before that are not mounted now. Empty while the list is unreadable.
+    private var absentVolumes: [String] {
+        guard let volumes = store.snapshot?.volumes else { return [] }
+        return store.rememberedVolumes
+            .filter { name in !volumes.contains { $0.name == name } }
+            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     private var waitingText: String {
         store.snapshot == nil ? "Taking the first reading..." : "Reading unavailable"
     }
@@ -282,6 +301,46 @@ private struct MetricRow: View {
             }
         }
         .help(help)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One line for another disk: free and total space, or a calm note when it is
+/// not connected.
+private struct VolumeRow: View {
+    let name: String
+    var capacity: DiskReading? = nil
+    var forget: (() -> Void)? = nil
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Label(name, systemImage: "externaldrive")
+                .font(.system(size: 12))
+                .foregroundStyle(forget == nil ? .primary : .secondary)
+                .lineLimit(1)
+            Spacer()
+            if let forget {
+                Text("Not connected")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("Forget", action: forget)
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Stop listing this disk until it is connected again")
+            } else if let capacity {
+                Text("\(StatsFormat.bytes(capacity.totalBytes)) total")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("\(StatsFormat.bytes(capacity.freeBytes)) free")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            } else {
+                Text("Reading unavailable")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .help("Free space on this disk; purgeable space is excluded. A disk that is not connected stays listed until you choose Forget.")
         .accessibilityElement(children: .combine)
     }
 }

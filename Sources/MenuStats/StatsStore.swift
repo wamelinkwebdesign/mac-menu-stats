@@ -24,6 +24,8 @@ final class StatsStore: ObservableObject {
     @Published private(set) var snapshot: SystemSnapshot?
     @Published private(set) var cpuHistory = SampleHistory(capacity: StatsStore.historyLength)
     @Published private(set) var memoryHistory = SampleHistory(capacity: StatsStore.historyLength)
+    /// Names of other disks seen before, so a disconnected one stays listed.
+    @Published private(set) var rememberedVolumes: [String]
     @Published private(set) var appUsage: AppUsageSnapshot?
     @Published private(set) var quitFeedback: String?
     @Published private(set) var panelIsVisible = false
@@ -53,6 +55,7 @@ final class StatsStore: ObservableObject {
     init() {
         let saved = UserDefaults.standard.integer(forKey: "refreshInterval")
         refreshInterval = [1, 2, 5].contains(saved) ? saved : 2
+        rememberedVolumes = UserDefaults.standard.stringArray(forKey: "rememberedVolumes") ?? []
         appIcons.countLimit = 32
     }
 
@@ -90,8 +93,21 @@ final class StatsStore: ObservableObject {
             snapshot = sample
             cpuHistory.append(sample.cpuPercent)
             memoryHistory.append(sample.memory?.percentUsed)
+            rememberVolumes(sample.volumes ?? [])
         }
         refreshing = false
+    }
+
+    private func rememberVolumes(_ volumes: [VolumeReading]) {
+        let new = volumes.map(\.name).filter { !rememberedVolumes.contains($0) }
+        guard !new.isEmpty else { return }
+        rememberedVolumes.append(contentsOf: new)
+        UserDefaults.standard.set(rememberedVolumes, forKey: "rememberedVolumes")
+    }
+
+    func forgetVolume(_ name: String) {
+        rememberedVolumes.removeAll { $0 == name }
+        UserDefaults.standard.set(rememberedVolumes, forKey: "rememberedVolumes")
     }
 
     func setPanelVisible(_ visible: Bool) {

@@ -98,6 +98,25 @@ enum MetricCalculations {
         return DiskReading(freeBytes: freeBytes, totalBytes: totalBytes, volumeName: volumeName)
     }
 
+    /// Writable local disks mounted under /Volumes, sorted by name. Disk images
+    /// and installers are read-only, system volumes are not browsable, and a
+    /// backup disk fills up by design, so none of those are listed.
+    static func volumes(mounts: [MountEntry], isBackup: (String) -> Bool) -> [VolumeReading] {
+        mounts
+            .filter { $0.path.hasPrefix("/Volumes/") && $0.isLocal && !$0.isReadOnly && $0.isBrowsable }
+            .filter { !isBackup($0.device) }
+            .map { mount in
+                let name = URL(fileURLWithPath: mount.path).lastPathComponent
+                return VolumeReading(name: name, capacity: disk(
+                    availableBlocks: mount.availableBlocks,
+                    totalBlocks: mount.totalBlocks,
+                    blockSize: mount.blockSize,
+                    volumeName: name
+                ))
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
     /// Levels from kern.memorystatus_vm_pressure_level.
     static func memoryPressure(level: Int32) -> MemoryPressure? {
         switch level {

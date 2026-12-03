@@ -135,4 +135,42 @@ final class ExtendedMetricsTests: XCTestCase {
         header.ifm_data.ifi_obytes = bytesOut
         return withUnsafeBytes(of: header) { Array($0) }
     }
+
+    private func mount(
+        _ path: String, device: String = "/dev/disk9s1", local: Bool = true,
+        readOnly: Bool = false, browsable: Bool = true, available: UInt64 = 50, total: UInt64 = 100
+    ) -> MountEntry {
+        MountEntry(
+            path: path, device: device, isLocal: local, isReadOnly: readOnly, isBrowsable: browsable,
+            availableBlocks: available, totalBlocks: total, blockSize: 4_096
+        )
+    }
+
+    func testVolumesListWritableLocalDisksUnderVolumesSortedByName() {
+        let volumes = MetricCalculations.volumes(mounts: [
+            mount("/"),
+            mount("/System/Volumes/Data"),
+            mount("/Volumes/Media", available: 30),
+            mount("/Volumes/Installer", readOnly: true),
+            mount("/Volumes/Server", local: false),
+            mount("/Volumes/.timemachine/snapshot", browsable: false),
+            mount("/Volumes/Time Machine", device: "/dev/disk7s2"),
+            mount("/Volumes/Mac Storage")
+        ], isBackup: { $0 == "/dev/disk7s2" })
+        XCTAssertEqual(volumes.map(\.name), ["Mac Storage", "Media"])
+        XCTAssertEqual(volumes[1].capacity?.freeBytes, 30 * 4_096)
+        XCTAssertEqual(volumes[1].capacity?.totalBytes, 100 * 4_096)
+    }
+
+    func testVolumeWithInvalidCapacityStaysListedWithoutAReading() {
+        let volumes = MetricCalculations.volumes(
+            mounts: [mount("/Volumes/Empty", available: 0, total: 0)], isBackup: { _ in false }
+        )
+        XCTAssertEqual(volumes.map(\.name), ["Empty"])
+        XCTAssertNil(volumes[0].capacity)
+    }
+
+    func testNoOtherDisksGivesAnEmptyList() {
+        XCTAssertEqual(MetricCalculations.volumes(mounts: [mount("/")], isBackup: { _ in true }), [])
+    }
 }
