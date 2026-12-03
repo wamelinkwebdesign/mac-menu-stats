@@ -89,6 +89,14 @@ struct StatsPanel: View {
                 help: "Free space on the startup data volume. The bar shows the share still free; purgeable space is excluded."
             )
 
+            if !diskRows.isEmpty {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(diskRows) { row in
+                        VolumeRow(row: row, forget: { store.forgetDisk(row.id) })
+                    }
+                }
+            }
+
             MetricRow(
                 name: "Network", symbol: "network", value: networkValue,
                 detail: networkDetail,
@@ -106,7 +114,7 @@ struct StatsPanel: View {
                 )
             }
 
-            if let errors = store.snapshot?.errors, !errors.isEmpty {
+            if !errors.isEmpty {
                 Label(errors.joined(separator: "\n"), systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -228,6 +236,16 @@ struct StatsPanel: View {
         return "Startup disk · \(StatsFormat.bytes(disk.totalBytes)) total"
     }
 
+    private var diskRows: [DiskRow] {
+        DiskRows.rows(
+            mounted: store.volumes, remembered: store.rememberedDisks, complete: store.volumesAreCurrent
+        )
+    }
+
+    private var errors: [String] {
+        (store.snapshot?.errors ?? []) + (store.volumeError.map { [$0] } ?? [])
+    }
+
     private var waitingText: String {
         store.snapshot == nil ? "Taking the first reading..." : "Reading unavailable"
     }
@@ -282,6 +300,50 @@ private struct MetricRow: View {
             }
         }
         .help(help)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// One line for another disk: free and total space, or a calm note when it is
+/// not connected.
+private struct VolumeRow: View {
+    let row: DiskRow
+    let forget: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Label(row.name, systemImage: "externaldrive")
+                .font(.system(size: 12))
+                .foregroundStyle(row.state == .notConnected || row.state == .checking ? .secondary : .primary)
+                .lineLimit(1)
+            Spacer()
+            switch row.state {
+            case .notConnected:
+                Text("Not connected")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Button("Forget", action: forget)
+                    .buttonStyle(.borderless)
+                    .font(.caption)
+                    .help("Stop listing this disk until it is connected again")
+            case .connected(let capacity?):
+                Text("\(StatsFormat.bytes(capacity.totalBytes)) total")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Text("\(StatsFormat.bytes(capacity.freeBytes)) free")
+                    .font(.system(size: 13, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+            case .checking:
+                Text("Reading...")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            case .connected(nil):
+                Text("Reading unavailable")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .help("Free space on this disk; purgeable space is excluded. A disk that is not connected stays listed until you choose Forget.")
         .accessibilityElement(children: .combine)
     }
 }

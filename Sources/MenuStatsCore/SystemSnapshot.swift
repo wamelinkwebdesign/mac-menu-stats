@@ -77,6 +77,26 @@ public struct DiskReading: Sendable, Codable, Equatable {
     }
 }
 
+/// Another connected disk, such as an external drive. Capacity is nil when the
+/// disk gives no usable reading, never zero.
+public struct VolumeReading: Sendable, Codable, Equatable {
+    /// The volume UUID, which survives renames and remounts.
+    public let id: String
+    public let name: String
+    public let capacity: DiskReading?
+
+    init(id: String, name: String, capacity: DiskReading?) {
+        self.id = id
+        self.name = name
+        self.capacity = capacity
+    }
+
+    /// The same disk when its numbers can no longer be trusted.
+    public func withoutCapacity() -> VolumeReading {
+        VolumeReading(id: id, name: name, capacity: nil)
+    }
+}
+
 /// Throughput since the previous sample, summed over Ethernet-type interfaces.
 public struct NetworkReading: Sendable, Codable, Equatable {
     public let receivedBytesPerSecond: Double

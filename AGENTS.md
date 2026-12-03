@@ -2,7 +2,7 @@
 
 ## Scope
 
-Native macOS menu bar utility for CPU usage, physical memory usage and pressure, free space on the startup data volume, network throughput, and internal battery status. Keep resource sampling local and dependency-free. Sparkle is the only app dependency, used for signed in-app updates requested by Dennis on 19 October 2026. Network access is limited to the update feed and release downloads. No telemetry, custom privileged helpers, or automatic startup registration.
+Native macOS menu bar utility for CPU usage, physical memory usage and pressure, free space on the startup data volume and other mounted local disks, network throughput, and internal battery status. Keep resource sampling local and dependency-free. Sparkle is the only app dependency, used for signed in-app updates requested by Dennis on 19 October 2026. Network access is limited to the update feed and release downloads. No telemetry, custom privileged helpers, or automatic startup registration.
 
 ## Implementation
 

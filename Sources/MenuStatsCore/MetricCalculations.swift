@@ -98,6 +98,69 @@ enum MetricCalculations {
         return DiskReading(freeBytes: freeBytes, totalBytes: totalBytes, volumeName: volumeName)
     }
 
+    enum CurrentMountError: Error { case unreadable }
+
+    /// A browsable local filesystem on real hardware that is external or
+    /// removable. Internal volumes, disk images, and backup disks are left out.
+    static func isCandidateVolume(_ mount: MountEntry) -> Bool {
+        mount.isLocal && mount.isBrowsable && mount.path != "/"
+    }
+
+    static func isListedVolume(_ mount: MountEntry, properties: DiskProperties?) -> Bool {
+        guard isCandidateVolume(mount), let properties else { return false }
+        return !properties.isVirtual && !properties.isBackup
+            && (properties.isInternal == false || properties.isRemovable)
+    }
+
+    /// `current` reads a listed mount point again for fresh capacity. If the
+    /// path now belongs to another filesystem the disk is gone, so it is
+    /// dropped instead of shown with that filesystem's numbers.
+    static func volumes(
+        mounts: [MountEntry],
+        properties: (MountEntry) -> DiskProperties?,
+        current: (MountEntry) -> Result<MountEntry, CurrentMountError>
+    ) -> [VolumeReading] {
+        var readings: [VolumeReading] = []
+        // Device properties are only looked up for mounts that could be listed.
+        for mount in mounts where isCandidateVolume(mount) {
+            let details = properties(mount)
+            guard isListedVolume(mount, properties: details) else { continue }
+            let name = details?.name ?? URL(fileURLWithPath: mount.path).lastPathComponent
+            var capacity: DiskReading?
+            if case .success(let now) = current(mount) {
+                guard now.fileSystemID == mount.fileSystemID, now.device == mount.device else { continue }
+                capacity = disk(
+                    availableBlocks: now.availableBlocks, totalBlocks: now.totalBlocks,
+                    blockSize: now.blockSize, volumeName: name
+                )
+            }
+            var id = details?.uuid ?? "name:\(name)"
+            if readings.contains(where: { $0.id == id }) { id += " \(mount.device)" }
+            readings.append(VolumeReading(id: id, name: name, capacity: capacity))
+        }
+        return readings.sorted {
+            let order = $0.name.localizedStandardCompare($1.name)
+            return order == .orderedSame ? $0.id < $1.id : order == .orderedAscending
+        }
+    }
+
+    /// Keys are Disk Arbitration description keys. A Time Machine disk is an
+    /// APFS volume with the Backup role or an older disk with Backups.backupdb.
+    static func diskProperties(
+        uuid: String?, description: [String: Any], apfsRoles: [String]?, hasBackupDatabase: Bool
+    ) -> DiskProperties {
+        let name = (description["DAVolumeName"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        return DiskProperties(
+            uuid: uuid,
+            name: name,
+            isInternal: description["DADeviceInternal"] as? Bool,
+            isRemovable: description["DAMediaRemovable"] as? Bool == true
+                || description["DAMediaEjectable"] as? Bool == true,
+            isVirtual: description["DADeviceProtocol"] as? String == "Virtual Interface",
+            isBackup: apfsRoles?.contains("Backup") == true || hasBackupDatabase
+        )
+    }
+
     /// Levels from kern.memorystatus_vm_pressure_level.
     static func memoryPressure(level: Int32) -> MemoryPressure? {
         switch level {
