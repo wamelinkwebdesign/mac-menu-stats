@@ -155,6 +155,7 @@ final class ExtendedMetricsTests: XCTestCase {
             mount("/Volumes/Server", local: false),
             mount("/Volumes/.timemachine/snapshot", browsable: false),
             mount("/Volumes/Time Machine", device: "/dev/disk7s2"),
+            mount("/Volumes/Media/Nested"),
             mount("/Volumes/Mac Storage")
         ], isBackup: { $0 == "/dev/disk7s2" })
         XCTAssertEqual(volumes.map(\.name), ["Mac Storage", "Media"])

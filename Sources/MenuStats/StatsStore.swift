@@ -101,7 +101,8 @@ final class StatsStore: ObservableObject {
     private func rememberVolumes(_ volumes: [VolumeReading]) {
         let new = volumes.map(\.name).filter { !rememberedVolumes.contains($0) }
         guard !new.isEmpty else { return }
-        rememberedVolumes.append(contentsOf: new)
+        // Keep the list bounded; the oldest names drop off first.
+        rememberedVolumes = Array((rememberedVolumes + new).suffix(8))
         UserDefaults.standard.set(rememberedVolumes, forKey: "rememberedVolumes")
     }
 
