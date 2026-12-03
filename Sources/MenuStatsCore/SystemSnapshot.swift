@@ -6,8 +6,6 @@ public struct SystemSnapshot: Sendable, Codable, Equatable {
     public let memoryPressure: MemoryPressure?
     public let swap: SwapReading?
     public let disk: DiskReading?
-    /// Other mounted disks. Nil when the list could not be read.
-    public let volumes: [VolumeReading]?
     public let network: NetworkReading?
     public let battery: BatteryStatus?
     public let sampledAt: Date
@@ -19,7 +17,6 @@ public struct SystemSnapshot: Sendable, Codable, Equatable {
         memoryPressure: MemoryPressure? = nil,
         swap: SwapReading? = nil,
         disk: DiskReading? = nil,
-        volumes: [VolumeReading]? = nil,
         network: NetworkReading? = nil,
         battery: BatteryStatus? = nil,
         sampledAt: Date = Date(),
@@ -30,7 +27,6 @@ public struct SystemSnapshot: Sendable, Codable, Equatable {
         self.memoryPressure = memoryPressure
         self.swap = swap
         self.disk = disk
-        self.volumes = volumes
         self.network = network
         self.battery = battery
         self.sampledAt = sampledAt
@@ -81,15 +77,23 @@ public struct DiskReading: Sendable, Codable, Equatable {
     }
 }
 
-/// Another mounted disk, such as an external drive. Capacity is nil when the
-/// system reports invalid values for it, never zero.
+/// Another connected disk, such as an external drive. Capacity is nil when the
+/// disk gives no usable reading, never zero.
 public struct VolumeReading: Sendable, Codable, Equatable {
+    /// The volume UUID, which survives renames and remounts.
+    public let id: String
     public let name: String
     public let capacity: DiskReading?
 
-    init(name: String, capacity: DiskReading?) {
+    init(id: String, name: String, capacity: DiskReading?) {
+        self.id = id
         self.name = name
         self.capacity = capacity
+    }
+
+    /// The same disk when its numbers can no longer be trusted.
+    public func withoutCapacity() -> VolumeReading {
+        VolumeReading(id: id, name: name, capacity: nil)
     }
 }
 

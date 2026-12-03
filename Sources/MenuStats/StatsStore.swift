@@ -24,8 +24,11 @@ final class StatsStore: ObservableObject {
     @Published private(set) var snapshot: SystemSnapshot?
     @Published private(set) var cpuHistory = SampleHistory(capacity: StatsStore.historyLength)
     @Published private(set) var memoryHistory = SampleHistory(capacity: StatsStore.historyLength)
-    /// Names of other disks seen before, so a disconnected one stays listed.
-    @Published private(set) var rememberedVolumes: [String]
+    /// Other disks. Nil until the first reading and when the list cannot be read.
+    @Published private(set) var volumes: [VolumeReading]?
+    @Published private(set) var volumeError: String?
+    /// Disks seen before, so a disconnected one stays listed.
+    @Published private(set) var rememberedDisks: [RememberedDisk]
     @Published private(set) var appUsage: AppUsageSnapshot?
     @Published private(set) var quitFeedback: String?
     @Published private(set) var panelIsVisible = false
@@ -44,6 +47,9 @@ final class StatsStore: ObservableObject {
 
     private let service = SamplingService()
     private let appService = AppSamplingService()
+    private let volumeSampler = VolumeSampler()
+    private let diskMemory = RememberedDiskStore()
+    private var refreshingVolumes = false
     private let quitController = AppQuitController()
     private var pollingTask: Task<Void, Never>?
     private var appPollingTask: Task<Void, Never>?
@@ -55,7 +61,7 @@ final class StatsStore: ObservableObject {
     init() {
         let saved = UserDefaults.standard.integer(forKey: "refreshInterval")
         refreshInterval = [1, 2, 5].contains(saved) ? saved : 2
-        rememberedVolumes = UserDefaults.standard.stringArray(forKey: "rememberedVolumes") ?? []
+        rememberedDisks = diskMemory.disks
         appIcons.countLimit = 32
     }
 
@@ -64,6 +70,7 @@ final class StatsStore: ObservableObject {
         pollingTask = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
+                Task { await self.refreshVolumes() }
                 await self.refreshSystem()
                 do {
                     try await Task.sleep(for: .seconds(self.refreshInterval))
@@ -81,6 +88,7 @@ final class StatsStore: ObservableObject {
     }
 
     func refresh() async {
+        Task { await refreshVolumes() }
         await refreshSystem()
         await refreshAppUsage()
     }
@@ -93,22 +101,32 @@ final class StatsStore: ObservableObject {
             snapshot = sample
             cpuHistory.append(sample.cpuPercent)
             memoryHistory.append(sample.memory?.percentUsed)
-            rememberVolumes(sample.volumes ?? [])
         }
         refreshing = false
     }
 
-    private func rememberVolumes(_ volumes: [VolumeReading]) {
-        let new = volumes.map(\.name).filter { !rememberedVolumes.contains($0) }
-        guard !new.isEmpty else { return }
-        // Keep the list bounded; the oldest names drop off first.
-        rememberedVolumes = Array((rememberedVolumes + new).suffix(8))
-        UserDefaults.standard.set(rememberedVolumes, forKey: "rememberedVolumes")
+    /// Runs apart from the other readings and gives up after a time limit.
+    private func refreshVolumes() async {
+        guard !refreshingVolumes else { return }
+        refreshingVolumes = true
+        switch await volumeSampler.sample() {
+        case .volumes(let read):
+            volumes = read
+            volumeError = nil
+            if diskMemory.remember(read) { rememberedDisks = diskMemory.disks }
+        case .failed(let message):
+            volumes = nil
+            volumeError = "Other disks: \(message)"
+        case .timedOut:
+            // Keep the rows, drop numbers that can no longer be trusted.
+            volumes = volumes?.map { $0.withoutCapacity() }
+            volumeError = "Other disks: a disk is not responding."
+        }
+        refreshingVolumes = false
     }
 
-    func forgetVolume(_ name: String) {
-        rememberedVolumes.removeAll { $0 == name }
-        UserDefaults.standard.set(rememberedVolumes, forKey: "rememberedVolumes")
+    func forgetDisk(_ id: String) {
+        if diskMemory.forget(id: id) { rememberedDisks = diskMemory.disks }
     }
 
     func setPanelVisible(_ visible: Bool) {

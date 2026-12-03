@@ -28,8 +28,10 @@ if CommandLine.arguments.contains("--apps") {
     let second = sampler.sample()
     try printJSON([first, second])
     if second.cpuPercent == nil || second.memory == nil || second.memoryPressure == nil
-        || second.swap == nil || second.disk == nil || second.volumes == nil || second.network == nil
+        || second.swap == nil || second.disk == nil || second.network == nil
         || second.battery == nil || !second.errors.isEmpty {
         exit(EXIT_FAILURE)
     }
+    // Other disks are read apart from the system sample.
+    try printJSON(try VolumeSampler.readNow())
 }

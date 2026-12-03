@@ -89,13 +89,10 @@ struct StatsPanel: View {
                 help: "Free space on the startup data volume. The bar shows the share still free; purgeable space is excluded."
             )
 
-            if let volumes = store.snapshot?.volumes, !(volumes.isEmpty && absentVolumes.isEmpty) {
+            if !diskRows.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(volumes, id: \.name) { volume in
-                        VolumeRow(name: volume.name, capacity: volume.capacity)
-                    }
-                    ForEach(absentVolumes, id: \.self) { name in
-                        VolumeRow(name: name, forget: { store.forgetVolume(name) })
+                    ForEach(diskRows) { row in
+                        VolumeRow(row: row, forget: { store.forgetDisk(row.id) })
                     }
                 }
             }
@@ -117,7 +114,7 @@ struct StatsPanel: View {
                 )
             }
 
-            if let errors = store.snapshot?.errors, !errors.isEmpty {
+            if !errors.isEmpty {
                 Label(errors.joined(separator: "\n"), systemImage: "exclamationmark.triangle")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -239,12 +236,12 @@ struct StatsPanel: View {
         return "Startup disk · \(StatsFormat.bytes(disk.totalBytes)) total"
     }
 
-    /// Disks seen before that are not mounted now. Empty while the list is unreadable.
-    private var absentVolumes: [String] {
-        guard let volumes = store.snapshot?.volumes else { return [] }
-        return store.rememberedVolumes
-            .filter { name in !volumes.contains { $0.name == name } }
-            .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    private var diskRows: [DiskRow] {
+        DiskRows.rows(mounted: store.volumes, remembered: store.rememberedDisks)
+    }
+
+    private var errors: [String] {
+        (store.snapshot?.errors ?? []) + (store.volumeError.map { [$0] } ?? [])
     }
 
     private var waitingText: String {
@@ -308,18 +305,18 @@ private struct MetricRow: View {
 /// One line for another disk: free and total space, or a calm note when it is
 /// not connected.
 private struct VolumeRow: View {
-    let name: String
-    var capacity: DiskReading? = nil
-    var forget: (() -> Void)? = nil
+    let row: DiskRow
+    let forget: () -> Void
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Label(name, systemImage: "externaldrive")
+            Label(row.name, systemImage: "externaldrive")
                 .font(.system(size: 12))
-                .foregroundStyle(forget == nil ? .primary : .secondary)
+                .foregroundStyle(row.state == .notConnected ? .secondary : .primary)
                 .lineLimit(1)
             Spacer()
-            if let forget {
+            switch row.state {
+            case .notConnected:
                 Text("Not connected")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -327,14 +324,14 @@ private struct VolumeRow: View {
                     .buttonStyle(.borderless)
                     .font(.caption)
                     .help("Stop listing this disk until it is connected again")
-            } else if let capacity {
+            case .connected(let capacity?):
                 Text("\(StatsFormat.bytes(capacity.totalBytes)) total")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 Text("\(StatsFormat.bytes(capacity.freeBytes)) free")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .monospacedDigit()
-            } else {
+            case .connected(nil):
                 Text("Reading unavailable")
                     .font(.caption)
                     .foregroundStyle(.secondary)

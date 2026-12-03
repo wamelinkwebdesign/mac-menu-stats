@@ -50,13 +50,6 @@ public struct SystemSampler: Sendable {
             errors.append("Disk: \(error.localizedDescription)")
         }
 
-        var volumes: [VolumeReading]?
-        do {
-            volumes = try VolumeReader.read()
-        } catch {
-            errors.append("Other disks: \(error.localizedDescription)")
-        }
-
         var network: NetworkReading?
         do {
             network = networkInterval.record(
@@ -81,7 +74,6 @@ public struct SystemSampler: Sendable {
             memoryPressure: pressure,
             swap: swap,
             disk: disk,
-            volumes: volumes,
             network: network,
             battery: battery,
             sampledAt: Date(),
