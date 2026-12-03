@@ -237,7 +237,9 @@ struct StatsPanel: View {
     }
 
     private var diskRows: [DiskRow] {
-        DiskRows.rows(mounted: store.volumes, remembered: store.rememberedDisks)
+        DiskRows.rows(
+            mounted: store.volumes, remembered: store.rememberedDisks, complete: store.volumesAreCurrent
+        )
     }
 
     private var errors: [String] {
@@ -312,7 +314,7 @@ private struct VolumeRow: View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Label(row.name, systemImage: "externaldrive")
                 .font(.system(size: 12))
-                .foregroundStyle(row.state == .notConnected ? .secondary : .primary)
+                .foregroundStyle(row.state == .notConnected || row.state == .checking ? .secondary : .primary)
                 .lineLimit(1)
             Spacer()
             switch row.state {
@@ -331,6 +333,10 @@ private struct VolumeRow: View {
                 Text("\(StatsFormat.bytes(capacity.freeBytes)) free")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
                     .monospacedDigit()
+            case .checking:
+                Text("Reading...")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             case .connected(nil):
                 Text("Reading unavailable")
                     .font(.caption)

@@ -113,11 +113,37 @@ final class VolumeTests: XCTestCase {
     }
 
     func testEjectedDiskIsDroppedWhenItsPathNowBelongsToAnotherFilesystem() {
-        // After an eject the leftover folder answers with the startup volume.
-        let listed = volumes([mount("/Volumes/Media", id: 1)], ["/Volumes/Media": external("U")], current: { _ in
-            .success(self.mount("/", device: "/dev/disk3s5", id: 3, available: 5))
-        })
-        XCTAssertEqual(listed, [])
+        // After an eject the leftover folder answers with another filesystem.
+        // Each identity field is enough on its own.
+        let enumerated = mount("/Volumes/Media", device: "/dev/disk7s1", id: 1)
+        let answers = [
+            mount("/Volumes/Media", device: "/dev/disk7s1", id: 3, available: 5),
+            mount("/Volumes/Media", device: "/dev/disk3s5", id: 1, available: 5)
+        ]
+        for answer in answers {
+            let listed = volumes([enumerated], ["/Volumes/Media": external("U")], current: { _ in .success(answer) })
+            XCTAssertEqual(listed, [], "\(answer.device) \(answer.fileSystemID)")
+        }
+        let same = volumes([enumerated], ["/Volumes/Media": external("U")], current: { _ in .success(enumerated) })
+        XCTAssertEqual(same.map(\.id), ["U"])
+    }
+
+    func testDevicePropertiesAreReadOnEveryPollAndOnlyForCandidateMounts() {
+        var asked: [String] = []
+        var name = "Media"
+        let read = {
+            MetricCalculations.volumes(
+                mounts: [self.mount("/"), self.mount("/System/Volumes/Data", browsable: false),
+                         self.mount("/Volumes/Server", local: false), self.mount("/Volumes/Media")],
+                properties: { asked.append($0.path); return self.external("U", name: name) },
+                current: { .success($0) }
+            )
+        }
+        XCTAssertEqual(read().map(\.name), ["Media"])
+        // Renamed while mounted: the next poll shows the new name.
+        name = "Films"
+        XCTAssertEqual(read().map(\.name), ["Films"])
+        XCTAssertEqual(asked, ["/Volumes/Media", "/Volumes/Media"])
     }
 
     func testUnreadableDiskStaysListedWithoutNumbers() {
@@ -177,6 +203,21 @@ final class VolumeTests: XCTestCase {
             DiskRow(id: "U-ARCHIVE", name: "Archive", state: .notConnected),
             DiskRow(id: "U-OLD", name: "Old", state: .notConnected)
         ])
+    }
+
+    func testReconnectedDiskIsNotCalledNotConnectedWhileAnotherDiskHangs() {
+        // The mounted list is left over from before the hang, so a remembered
+        // disk that is missing from it may be connected by now.
+        let rows = DiskRows.rows(
+            mounted: [VolumeReading(id: "U-SLOW", name: "Slow", capacity: nil)],
+            remembered: [RememberedDisk(id: "U-SLOW", name: "Slow"), RememberedDisk(id: "U-BACK", name: "Back")],
+            complete: false
+        )
+        XCTAssertEqual(rows.map(\.state), [.connected(nil), .checking])
+    }
+
+    func testProductionTimeLimitIsTwoSeconds() {
+        XCTAssertEqual(VolumeSampler.defaultTimeout, 2)
     }
 
     func testNoDiskIsCalledNotConnectedWhileTheListIsUnknown() {

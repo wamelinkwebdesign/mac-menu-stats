@@ -102,8 +102,12 @@ enum MetricCalculations {
 
     /// A browsable local filesystem on real hardware that is external or
     /// removable. Internal volumes, disk images, and backup disks are left out.
+    static func isCandidateVolume(_ mount: MountEntry) -> Bool {
+        mount.isLocal && mount.isBrowsable && mount.path != "/"
+    }
+
     static func isListedVolume(_ mount: MountEntry, properties: DiskProperties?) -> Bool {
-        guard mount.isLocal, mount.isBrowsable, mount.path != "/", let properties else { return false }
+        guard isCandidateVolume(mount), let properties else { return false }
         return !properties.isVirtual && !properties.isBackup
             && (properties.isInternal == false || properties.isRemovable)
     }
@@ -117,7 +121,8 @@ enum MetricCalculations {
         current: (MountEntry) -> Result<MountEntry, CurrentMountError>
     ) -> [VolumeReading] {
         var readings: [VolumeReading] = []
-        for mount in mounts {
+        // Device properties are only looked up for mounts that could be listed.
+        for mount in mounts where isCandidateVolume(mount) {
             let details = properties(mount)
             guard isListedVolume(mount, properties: details) else { continue }
             let name = details?.name ?? URL(fileURLWithPath: mount.path).lastPathComponent

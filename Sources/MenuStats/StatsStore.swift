@@ -27,6 +27,8 @@ final class StatsStore: ObservableObject {
     /// Other disks. Nil until the first reading and when the list cannot be read.
     @Published private(set) var volumes: [VolumeReading]?
     @Published private(set) var volumeError: String?
+    /// False while `volumes` is left over from a read that did not finish.
+    @Published private(set) var volumesAreCurrent = true
     /// Disks seen before, so a disconnected one stays listed.
     @Published private(set) var rememberedDisks: [RememberedDisk]
     @Published private(set) var appUsage: AppUsageSnapshot?
@@ -113,13 +115,16 @@ final class StatsStore: ObservableObject {
         case .volumes(let read):
             volumes = read
             volumeError = nil
+            volumesAreCurrent = true
             if diskMemory.remember(read) { rememberedDisks = diskMemory.disks }
         case .failed(let message):
             volumes = nil
+            volumesAreCurrent = true
             volumeError = "Other disks: \(message)"
         case .timedOut:
             // Keep the rows, drop numbers that can no longer be trusted.
             volumes = volumes?.map { $0.withoutCapacity() }
+            volumesAreCurrent = false
             volumeError = "Other disks: a disk is not responding."
         }
         refreshingVolumes = false

@@ -21,6 +21,9 @@ if CommandLine.arguments.contains("--apps") {
     if second.error != nil || second.apps.isEmpty || second.apps.allSatisfy({ $0.cpuPercent == nil }) {
         exit(EXIT_FAILURE)
     }
+} else if CommandLine.arguments.contains("--disks") {
+    // Other disks are read apart from the system sample.
+    try printJSON(try VolumeSampler.readNow())
 } else {
     var sampler = SystemSampler()
     let first = sampler.sample()
@@ -32,6 +35,4 @@ if CommandLine.arguments.contains("--apps") {
         || second.battery == nil || !second.errors.isEmpty {
         exit(EXIT_FAILURE)
     }
-    // Other disks are read apart from the system sample.
-    try printJSON(try VolumeSampler.readNow())
 }

@@ -33,8 +33,6 @@ struct DiskProperties: Sendable, Equatable {
 /// the other readings. An instance is used from one queue at a time.
 final class VolumeReader {
     private let session = DASessionCreate(kCFAllocatorDefault)
-    /// Device properties do not change while a filesystem stays mounted.
-    private var properties: [UInt64: DiskProperties] = [:]
 
     func read() throws -> [VolumeReading] {
         let count = getfsstat(nil, 0, MNT_NOWAIT)
@@ -46,15 +44,11 @@ final class VolumeReader {
         let filled = getfsstat(&buffer, Int32(MemoryLayout.stride(ofValue: buffer[0]) * buffer.count), MNT_NOWAIT)
         guard filled >= 0 else { throw SampleError.posix(errno) }
         let mounts = buffer.prefix(Int(filled)).map(Self.entry)
-        properties = properties.filter { cached in mounts.contains { $0.fileSystemID == cached.key } }
         return MetricCalculations.volumes(
             mounts: mounts,
-            properties: { [self] mount in
-                if let cached = properties[mount.fileSystemID] { return cached }
-                let read = readProperties(mount)
-                properties[mount.fileSystemID] = read
-                return read
-            },
+            // Read on every poll: a disk can be renamed or become a backup
+            // disk while it stays mounted.
+            properties: readProperties,
             current: { mount in
                 var info = statfs()
                 guard mount.path.withCString({ statfs($0, &info) }) == 0 else { return .failure(.unreadable) }
@@ -134,7 +128,10 @@ public final class VolumeSampler: @unchecked Sendable {
         self.read = read
     }
 
-    public func sample(timeout: TimeInterval = 2) async -> VolumeSample {
+    /// How long the panel waits for the disks before it stops trusting old numbers.
+    public static let defaultTimeout: TimeInterval = 2
+
+    public func sample(timeout: TimeInterval = VolumeSampler.defaultTimeout) async -> VolumeSample {
         // A read that is still stuck keeps its one thread. Never queue another behind it.
         let alreadyBusy = lock.withLock {
             let was = busy

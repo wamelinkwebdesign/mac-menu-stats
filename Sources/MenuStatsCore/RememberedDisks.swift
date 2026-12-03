@@ -17,6 +17,8 @@ public struct DiskRow: Sendable, Equatable, Identifiable {
         /// Capacity is nil when the disk gave no usable reading.
         case connected(DiskReading?)
         case notConnected
+        /// The last read did not finish, so this disk may have been connected since.
+        case checking
     }
 
     public let id: String
@@ -27,13 +29,16 @@ public struct DiskRow: Sendable, Equatable, Identifiable {
 public enum DiskRows {
     /// Connected disks first, then remembered disks that are not mounted now.
     /// While the list of disks is unknown, nothing is called not connected.
-    public static func rows(mounted: [VolumeReading]?, remembered: [RememberedDisk]) -> [DiskRow] {
+    /// `complete` is false when `mounted` is left over from an earlier read.
+    public static func rows(
+        mounted: [VolumeReading]?, remembered: [RememberedDisk], complete: Bool = true
+    ) -> [DiskRow] {
         guard let mounted else { return [] }
         let absent = remembered
             .filter { disk in !mounted.contains { $0.id == disk.id } }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         return mounted.map { DiskRow(id: $0.id, name: $0.name, state: .connected($0.capacity)) }
-            + absent.map { DiskRow(id: $0.id, name: $0.name, state: .notConnected) }
+            + absent.map { DiskRow(id: $0.id, name: $0.name, state: complete ? .notConnected : .checking) }
     }
 }
 
