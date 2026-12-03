@@ -89,15 +89,21 @@ fi
 
 staging_dir="$(mktemp -d "$output_dir/.menu-stats-dmg.XXXXXX")"
 staged_dmg="$staging_dir/Menu-Stats-$version-universal.dmg"
-mount_point="$staging_dir/mount"
+# The validation volume is mounted on the internal disk: attaching with a
+# mount point on an external volume such as Mac Storage fails with
+# "Permission denied". Created after the trap below, so cleanup always sees it.
+mount_point=""
 mounted=false
 cleanup() {
     result=$?
     if [[ "$mounted" == true ]]; then
         if ! /usr/bin/hdiutil detach "$mount_point"; then
-            printf 'Could not detach the validation volume. Preserved at %s\n' "$staging_dir" >&2
+            printf 'Could not detach the validation volume. Preserved at %s and %s\n' "$staging_dir" "$mount_point" >&2
             exit 1
         fi
+    fi
+    if [[ -n "$mount_point" ]] && ! rmdir -- "$mount_point"; then
+        printf 'Could not remove the empty mount point %s\n' "$mount_point" >&2
     fi
     # This directory was created by mktemp above, never supplied by the caller.
     rm -rf -- "$staging_dir"
@@ -107,11 +113,11 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+mount_point="$(mktemp -d "${TMPDIR:-/tmp}/menu-stats-dmg-mount.XXXXXX")"
 
 "$python" -m dmgbuild -s "$project_dir/packaging/dmg-settings.py" \
     -D "app=$app_path" -D "project=$project_dir" "Menu Stats" "$staged_dmg"
 /usr/bin/hdiutil verify "$staged_dmg"
-mkdir -- "$mount_point"
 /usr/bin/hdiutil attach -readonly -nobrowse -noautoopen -mountpoint "$mount_point" "$staged_dmg"
 mounted=true
 [[ -L "$mount_point/Applications" && "$(readlink "$mount_point/Applications")" == '/Applications' ]] || fail 'The Applications shortcut is invalid.'
