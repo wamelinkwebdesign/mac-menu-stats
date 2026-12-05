@@ -8,9 +8,9 @@ A small native macOS app that puts CPU usage, memory usage, and free startup dis
 
 ## Download and install
 
-**[Download Menu Stats 1.4.0 for macOS](https://github.com/wamelinkwebdesign/mac-menu-stats/releases/download/v1.4.0/Menu-Stats-1.4.0-universal.dmg)**
+**[Download Menu Stats 1.4.1 for macOS](https://github.com/wamelinkwebdesign/mac-menu-stats/releases/download/v1.4.1/Menu-Stats-1.4.1-universal.dmg)**
 
-The WAMELINK-branded disk image opens a drag-to-Applications installation window. A [ZIP download](https://github.com/wamelinkwebdesign/mac-menu-stats/releases/download/v1.4.0/Menu-Stats-1.4.0-universal.zip) is also available.
+The WAMELINK-branded disk image opens a drag-to-Applications installation window. A [ZIP download](https://github.com/wamelinkwebdesign/mac-menu-stats/releases/download/v1.4.1/Menu-Stats-1.4.1-universal.zip) is also available.
 
 Requires macOS 13 or later. One universal download includes Apple silicon and Intel builds. No Xcode or Swift installation is needed to use it.
 
@@ -96,7 +96,7 @@ Automatic checks run approximately once a day. Turn **Automatically check for up
 
 *Menu Stats 1.4.0 after checking the public update feed.*
 
-**Already using 1.3.2 or earlier?** Install 1.4.0 once using the download above. Earlier versions do not contain the updater; future releases can be installed from within the app.
+**Already using 1.3.2 or earlier?** Install 1.4.1 once using the download above. Earlier versions do not contain the updater; future releases can be installed from within the app.
 
 ### Quit an app
 
